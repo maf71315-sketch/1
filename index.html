@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YIFEI.AI | Visual Intelligence Archive</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;600;800&family=Noto+Sans+SC:wght@300;400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* --- 样式变量 --- */
+        :root {
+            --bg-deep: #050505;
+            --text-main: #F5F5F7;
+            --text-dim: #86868b;
+            --accent-orange: #ff6b00;
+            --glass-bg: rgba(22, 22, 23, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --card-hover: rgba(255, 255, 255, 0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 滚动时禁止主页面滚动（详情页打开时） */
+        body.modal-open { overflow: hidden; }
+
+        /* --- 核心动效 --- */
+        @keyframes drift { /* 极光背景漂移动画 */
+            0% { transform: translate(0, 0) scale(1); opacity: 0.4; }
+            50% { transform: translate(20px, -20px) scale(1.1); opacity: 0.6; }
+            100% { transform: translate(0, 0) scale(1); opacity: 0.4; }
+        }
+        @keyframes bounce { /* SCROLL 提示箭头 */
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+
+        .animate-reveal {
+            opacity: 0; 
+            transform: translateY(40px); /* 初始向下位移 */
+            transition: all 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .visible { opacity: 1; transform: translateY(0) !important; }
+
+        /* --- 导航栏 (灵动岛风格) --- */
+        .nav-island {
+            position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+            background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); padding: 12px 24px; border-radius: 999px;
+            z-index: 1000; display: flex; align-items: center; gap: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3); transition: all 0.3s ease;
+        }
+        /* ... 省略导航栏子元素样式，保持与你提供的一致 ... */
+        .nav-logo { font-weight: 800; letter-spacing: 2px; font-size: 14px; color: #fff; }
+        .nav-divider { width: 1px; height: 16px; background: rgba(255,255,255,0.2); }
+        .filter-btn { background: none; border: none; color: var(--text-dim); font-size: 14px; cursor: pointer; transition: color 0.3s; }
+        .filter-btn.active { color: #fff; font-weight: 500; }
+        .upload-btn { background: #fff; color: #000; border: none; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: transform 0.2s; }
+        .upload-btn:hover { transform: scale(1.05); }
+
+        /* --- Hero 区域 --- */
+        .hero { /* ... 保持不变 ... */ }
+        .aurora { /* ... 保持不变 ... */ }
+        .hero h1 { /* ... 保持不变 ... */ }
+        .hero p { /* ... 保持不变 ... */ }
+
+        /* --- Bento Grid 画廊 --- */
+        .gallery-container {
+            max-width: 1400px; margin: 0 auto; padding: 0 24px 100px;
+        }
+
+        .bento-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 24px; grid-auto-flow: dense;
+        }
+
+        .card-large { grid-column: span 2; grid-row: span 2; }
+        @media (max-width: 768px) { .card-large { grid-column: span 1; grid-row: span 1; } }
+
+        .card {
+            background: var(--bg-deep); border: 1px solid var(--glass-border);
+            border-radius: 24px; overflow: hidden; position: relative;
+            aspect-ratio: 4/3; cursor: pointer;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s;
+        }
+        .card.video-card { aspect-ratio: 16/9; }
+        .card:hover { transform: scale(1.02); border-color: rgba(255,255,255,0.3); z-index: 2; }
+
+        .card-img { /* ... 保持不变 ... */ }
+        .card:hover .card-img { /* ... 保持不变 ... */ }
+        .card-info { /* ... 保持不变 ... */ }
+        .card:hover .card-info { /* ... 保持不变 ... */ }
+        .ai-tag { /* ... 保持不变 ... */ }
+        .card-title { /* ... 保持不变 ... */ }
+        .card-desc { /* ... 保持不变 ... */ }
+        
+        /* --- 新增：详情模态窗口 (Detail Modal) --- */
+        #detailModal {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg-deep); z-index: 3000;
+            opacity: 0; pointer-events: none; 
+            transition: opacity 0.5s ease-in-out;
+            overflow-y: scroll;
+        }
+        
+        #detailModal.visible { opacity: 1; pointer-events: auto; }
+
+        .detail-content {
+            max-width: 1000px; margin: 0 auto; padding: 100px 24px 60px;
+        }
+
+        .detail-header h2 {
+            font-size: clamp(36px, 5vw, 64px); font-weight: 800; line-height: 1.1; margin-bottom: 20px;
+        }
+        .detail-header p {
+            font-size: 18px; color: var(--text-dim); max-width: 80%; margin-bottom: 40px;
+        }
+
+        .detail-image-grid {
+            display: grid; grid-template-columns: 1fr; gap: 40px;
+        }
+
+        .detail-image-grid img, .detail-image-grid video {
+            width: 100%; border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s ease;
+        }
+        
+        .detail-image-grid img:hover { transform: translateY(-5px); }
+        
+        .close-btn {
+            position: fixed; top: 24px; right: 24px;
+            width: 44px; height: 44px;
+            background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(10px);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: background 0.3s, transform 0.3s; z-index: 3001;
+        }
+        .close-btn:hover { background: rgba(255, 255, 255, 0.3); transform: rotate(90deg); }
+
+    </style>
+</head>
+<body>
+
+    <nav class="nav-island">
+        <span class="nav-logo">MA YIFEI . AI</span>
+        <div class="nav-divider"></div>
+        <button class="filter-btn active" data-category="all" onclick="filterWorks('all', this)">全部</button>
+        <button class="filter-btn" data-category="image" onclick="filterWorks('image', this)">图集</button>
+        <button class="filter-btn" data-category="video" onclick="filterWorks('video', this)">影像</button>
+        <button class="upload-btn" onclick="openUploadModal()">
+            <i data-lucide="plus" width="14"></i> 上传作品
+        </button>
+    </nav>
+
+    <header class="hero">
+        <div class="aurora"></div>
+        <h1 class="animate-reveal" style="transform: translateY(100px);">VISUAL<br>INTEL.</h1>
+        <p class="animate-reveal" style="transition-delay: 0.2s; transform: translateY(100px);">
+            马一飞作品集 ARCHIVE 2025
+        </p>
+        <div style="position: absolute; bottom: 40px; font-size: 12px; color: #555; animation: bounce 2s infinite;">
+            <i data-lucide="chevrons-down" width="16" style="display: block; margin: 0 auto;"></i> SCROLL TO EXPLORE
+        </div>
+    </header>
+
+    <section class="gallery-container">
+        <div class="bento-grid" id="gallery">
+            
+            <div class="card card-large animate-reveal" data-id="1" data-type="image" style="transform: translateY(40px);" onclick="openDetail(1)">
+                <img src="luoyang_branding_cover.jpg" alt="经年隋唐洛阳品牌设计" class="card-img" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 100 100\\'><text x=\\'50%\\' y=\\'50%\\' font-size=\\'10\\' fill=\\'%23555\\' text-anchor=\\'middle\\'>Placeholder: Branding Cover</text></svg>'"/>
+                <div class="card-info">
+                    <span class="ai-tag">BRANDING / CULTURAL IDENTITY</span>
+                    <h3 class="card-title">经年×隋唐洛阳：时光淬炼</h3>
+                    <p class="card-desc">以现代设计转译隋唐文明的厚重感，构建主品牌完整视觉语言。</p>
+                </div>
+            </div>
+
+            <div class="card video-card animate-reveal" data-id="2" data-type="video" style="transform: translateY(40px);" onclick="openDetail(2)">
+                <video src="stair_video.mp4" loop muted autoplay class="card-img" style="object-fit: cover;"></video>
+                <div class="card-info">
+                    <span class="ai-tag">INFO DESIGN / VIDEO</span>
+                    <h3 class="card-title">楼梯间的二十四小时</h3>
+                    <p class="card-desc">空间观察手册动态影像，基于构成图形与色彩编码。</p>
+                </div>
+            </div>
+
+            <div class="card animate-reveal" data-id="3" data-type="image" style="transform: translateY(40px);" onclick="openDetail(3)">
+                <img src="yangdefu_logo_cover.jpg" alt="羊德福清真羊肉馆标志设计" class="card-img" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 100 100\\'><text x=\\'50%\\' y=\\'50%\\' font-size=\\'10\\' fill=\\'%23555\\' text-anchor=\\'middle\\'>Placeholder: Logo Design</text></svg>'"/>
+                <div class="card-info">
+                    <span class="ai-tag">BRANDING / REAL-WORLD</span>
+                    <h3 class="card-title">羊德福：朴实与招牌感</h3>
+                    <p class="card-desc">清真餐饮品牌视觉提案，注重在传统偏好中传达稳重、可信与秩序感。</p>
+                </div>
+            </div>
+
+            <div class="card animate-reveal" data-id="4" data-type="image" style="transform: translateY(40px);" onclick="openDetail(4)">
+                <img src="shijing_poster_cover.jpg" alt="诗经海报设计" class="card-img" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 100 100\\'><text x=\\'50%\\' y=\\'50%\\' font-size=\\'10\\' fill=\\'%23555\\' text-anchor=\\'middle\\'>Placeholder: Poster</text></svg>'"/>
+                <div class="card-info">
+                    <span class="ai-tag">POSTER DESIGN / TYPOGRAPHY</span>
+                    <h3 class="card-title">《诗经》系列海报</h3>
+                    <p class="card-desc">从诗经中提取意象和文字，以现代极简风格进行海报设计。</p>
+                </div>
+            </div>
+            
+        </div>
+    </section>
+
+    <div class="modal-overlay" id="uploadModal" onclick="closeUploadModal(event)">
+        <div class="upload-modal">
+            <i data-lucide="upload-cloud" size="48" color="#ff6b00" style="margin-bottom:16px"></i>
+            <h3 style="margin-bottom: 8px;">AIGC 智能分析中...</h3>
+            <p style="font-size: 12px; color: #666;">系统正在识别画面风格、生成标签与介绍语</p>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="ai-log" id="aiLog">
+                > Initializing Neural Network...<br>
+            </div>
+        </div>
+    </div>
+    
+    <div id="detailModal">
+        <div class="close-btn" onclick="closeDetail()">
+            <i data-lucide="x" color="#fff" width="24"></i>
+        </div>
+        
+        <div class="detail-content">
+            <div class="detail-header">
+                <span class="ai-tag" id="detail-tag"></span>
+                <h2 id="detail-title"></h2>
+                <p id="detail-description"></p>
+                <button class="upload-btn" style="background: var(--accent-orange); color: #fff;">
+                    <i data-lucide="download" width="14"></i> 一键下载全套作品
+                </button>
+            </div>
+            
+            <div class="detail-image-grid" id="detail-assets">
+                </div>
+        </div>
+    </div>
+
+
+    <script>
+        // 初始化图标
+        lucide.createIcons();
+
+        // 核心数据：你的作品集内容
+        const worksData = [
+            {
+                id: 1,
+                type: 'image',
+                category: 'BRANDING / CULTURAL IDENTITY',
+                title: '经年×隋唐洛阳：时光淬炼',
+                desc: '本视觉系统以现代设计转译隋唐文明的厚重感，构建主品牌完整视觉语言。这部分使用了AI辅助生成核心概念图，强调古今的视觉碰撞。',
+                coversrc: 'luoyang_branding_cover.jpg', 
+                // 详情页多图/视频内容
+                assets: [
+                    { type: 'image', src: 'luoyang_detail_1.jpg', caption: 'Logo与网格构成分析1' },
+                    { type: 'image', src: 'luoyang_detail_2.jpg', caption: 'Logo与网格构成分析2' },
+                    { type: 'image', src: 'luoyang_detail_3.jpg', caption: '概念场景：洛阳地图（全幅）', isFullWidth: true },
+                    { type: 'image', src: 'luoyang_detail_4.jpg', caption: 'VI应用：文创周边1' },
+                    { type: 'image', src: 'luoyang_detail_5.jpg', caption: 'VI应用：文创周边2' },
+                    { type: 'image', src: 'luoyang_detail_6.jpg', caption: 'VI应用：文创周边3' },
+                    { type: 'image', src: 'luoyang_detail_7.jpg', caption: 'VI应用：导视系统' },
+                    { type: 'image', src: 'luoyang_detail_8.jpg', caption: 'VI应用：宣传海报1' },
+                    { type: 'image', src: 'luoyang_detail_9.jpg', caption: 'VI应用：宣传海报2' },
+                    { type: 'image', src: 'luoyang_detail_10.jpg', caption: 'VI应用：自媒体图文1' },
+                    { type: 'image', src: 'luoyang_detail_11.jpg', caption: 'VI应用：自媒体图文2' },
+                ]
+            },
+            {
+                id: 2,
+                type: 'video',
+                category: 'INFO DESIGN / VIDEO',
+                title: '楼梯间的二十四小时',
+                desc: '空间观察手册动态影像，以信息可视化的设计方法，基于网格系统和色彩编码，展示时间流逝中的空间变化。',
+                coverSrc: 'stair_video.mp4', 
+                assets: [
+                    { type: 'video', src: 'stair_video.mp4', caption: '主动态影像 (循环播放)', isFullWidth: true },
+                    { type: 'image', src: 'stair_detail_1.jpg', caption: '信息图表解构' },
+                    { type: 'image', src: 'stair_detail_2.jpg', caption: '内页排版细节' }
+                ]
+            },
+            {
+                id: 3,
+                type: 'image',
+                category: 'BRANDING / REAL-WORLD',
+                title: '羊德福：朴实与招牌感',
+                desc: '清真餐饮品牌视觉提案。设计方案注重在传统受众偏好中传达稳重、可信与秩序感，同时具备极高的户外招牌识别度。',
+                coverSrc: 'yangdefu_logo_cover.jpg',
+                assets: [
+                    { type: 'image', src: 'yangdefu_detail_1.jpg', caption: '标志设计理念与字体选择' },
+                    { type: 'image', src: 'yangdefu_detail_2.jpg', caption: '应用场景：户外招牌效果' },
+                    { type: 'image', src: 'yangdefu_detail_3.jpg', caption: '应用场景：餐具与包装' }
+                ]
+            },
+            {
+                id: 4,
+                type: 'image',
+                category: 'POSTER DESIGN / TYPOGRAPHY',
+                title: '《诗经》系列海报',
+                desc: '从诗经中提取意象和文字，以现代极简风格进行海报设计。风格强调留白和字体构成的美感。',
+                coverSrc: 'shijing_poster_cover.jpg',
+                assets: [
+                    { type: 'image', src: 'shijing_poster_1.jpg', caption: '海报一：苍耳' },
+                    { type: 'image', src: 'shijing_poster_2.jpg', caption: '海报二：芣芑' },
+                    { type: 'image', src: 'shijing_poster_3.jpg', caption: '海报三：枸杞' }
+                ]
+            }
+        ];
+
+
+        // --- 1. 滚动入场动效 (Intersection Observer) ---
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: "0px 0px -50px 0px"
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, observerOptions);
+
+        document.addEventListener('DOMContentLoaded', () => {
+             document.querySelectorAll('.animate-reveal').forEach(el => observer.observe(el));
+        });
+
+        // --- 2. 筛选逻辑 ---
+        function filterWorks(category, clickedButton) {
+            // 更新按钮状态
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            clickedButton.classList.add('active'); // 使用传入的按钮对象
+
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(card => {
+                const cardType = card.dataset.type;
+
+                // 筛选逻辑
+                if (category === 'all' || cardType === category) {
+                    card.style.display = 'block';
+                    // 重新让卡片有入场效果，模拟刷新
+                    card.classList.remove('visible');
+                    // 延迟让它重新观察，实现动画
+                    setTimeout(() => {
+                        observer.observe(card); 
+                        // 如果已经在视口内，则直接显示（防止筛选后元素出现在顶部无法滚动触发）
+                        if(category !== 'all' && card.getBoundingClientRect().top < window.innerHeight) {
+                            card.classList.add('visible');
+                        }
+                    }, 50); 
+                } else {
+                    card.style.display = 'none';
+                    card.classList.remove('visible'); // 隐藏时移除可见状态
+                }
+            });
+        }
+        
+        // --- 3. 作品详情页逻辑 ---
+        const detailModal = document.getElementById('detailModal');
+        const detailTitle = document.getElementById('detail-title');
+        const detailDesc = document.getElementById('detail-description');
+        const detailTag = document.getElementById('detail-tag');
+        const detailAssets = document.getElementById('detail-assets');
+
+        function openDetail(id) {
+            const work = worksData.find(w => w.id === id);
+            if (!work) return;
+
+            // 1. 填充头部信息
+            detailTag.textContent = work.category;
+            detailTitle.textContent = work.title;
+            detailDesc.textContent = work.desc;
+
+            // 2. 填充作品集图片/视频
+            detailAssets.innerHTML = '';
+            work.assets.forEach(asset => {
+                const assetContainer = document.createElement('div');
+                
+                // 媒体标签：视频需设置静音循环，图片设置错误处理
+                let mediaTag;
+                if (asset.type === 'video') {
+                     mediaTag = `<video src="${asset.src}" loop muted autoplay controls class="card-img" style="aspect-ratio: 16/9;"></video>`;
+                } else {
+                     mediaTag = `<img src="${asset.src}" alt="${asset.caption}" class="card-img" onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 100 100\\'><text x=\\'50%\\' y=\\'50%\\' font-size=\\'10\\' fill=\\'%23555\\' text-anchor=\\'middle\\'>ERROR: Asset not found</text></svg>'"/>`;
+                }
+
+                assetContainer.innerHTML = `
+                    ${mediaTag}
+                    <p style="text-align: center; color: var(--text-dim); font-size: 14px; margin-top: 10px;">${asset.caption}</p>
+                `;
+                // 应用全宽样式
+                if (asset.isFullWidth) {
+                    assetContainer.style.gridColumn = '1 / -1'; 
+                }
+                
+                detailAssets.appendChild(assetContainer);
+            });
+            
+            // 3. 显示模态窗口并禁止主页面滚动
+            document.body.classList.add('modal-open');
+            detailModal.classList.add('visible');
+            detailModal.scrollTop = 0; // 滚到顶部
+        }
+
+        function closeDetail() {
+            document.body.classList.remove('modal-open');
+            detailModal.classList.remove('visible');
+        }
+
+
+        // --- 4. 模拟 AI 上传与自动打标 ---
+        const modal = document.getElementById('uploadModal');
+        const progressBar = document.getElementById('progressFill');
+        const log = document.getElementById('aiLog');
+
+        function openUploadModal() {
+            modal.style.display = 'flex';
+            simulateAIProcess();
+        }
+
+        function closeUploadModal(e) {
+            if (e && e.target === modal) modal.style.display = 'none';
+        }
+
+        function simulateAIProcess() {
+            progressBar.style.width = '0%';
+            log.innerHTML = '> Connecting to Vision Model...<br>';
+            
+            let progress = 0;
+            const steps = [
+                { p: 30, text: '> Analyzing Composition (Swiss Grid)...' },
+                { p: 60, text: '> Detecting Style: Cyberpunk / Traditional...' },
+                { p: 85, text: '> Generating Title & Description...' },
+                { p: 100, text: '> COMPLETE. Added to "Branding".' }
+            ];
+
+            let stepIndex = 0;
+
+            const interval = setInterval(() => {
+                progress += 2;
+                progressBar.style.width = progress + '%';
+
+                if (stepIndex < steps.length && progress > steps[stepIndex].p) {
+                    log.innerHTML += steps[stepIndex].text + '<br>';
+                    log.scrollTop = log.scrollHeight; 
+                    stepIndex++;
+                }
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        modal.style.display = 'none';
+                        alert("上传成功！\nAI已自动命名为：《洛阳·赛博夜行》\n分类：Image / Cyberpunk");
+                    }, 800);
+                }
+            }, 50); 
+        }
+    </script>
+</body>
+</html>
